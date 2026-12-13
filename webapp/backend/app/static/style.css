@@ -197,9 +197,17 @@ dialog article header {
      wrapping it in this div for the overlay below loses that, pushing the
      whole control up relative to the Venue/Season selects beside it. */
   margin-top: 4.5px;
+  /* The select is inline-block, so its own margin-bottom doesn't collapse
+     into this row - it inflates the row's auto height instead (select's
+     real height plus that margin), which throws off the star's top: 50%
+     centering below (it ends up centered against the taller row, not the
+     select it's sitting on). Move that margin here instead, zeroed out on
+     the select itself, so the row's height matches the select exactly. */
+  margin-bottom: 18px;
 }
 
 .player-select-row select {
+  margin-bottom: 0;
   /* Room for both our overlaid star and Pico's own native dropdown arrow,
      so neither ever sits under the selected player's name. */
   padding-right: 3.75rem;
