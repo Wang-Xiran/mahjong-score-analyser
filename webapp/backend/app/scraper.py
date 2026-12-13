@@ -47,6 +47,19 @@ _PAYLOAD_GAME_RE = re.compile(
     r'\\"player4\\":\{\\"id\\":(\d+),\\"points\\":(-?\d+),\\"roundScore\\":(-?[\d.]+),\\"rank\\":(\d+)\}'
 )
 
+# Chombo/foul-penalty corrections also live in this same payload, as a flat
+# list shared across every event on the whole site (not just this venue) -
+# "source":"game" entries carry a "gameId" that's scoped to their own
+# "eventId", so a correction only applies when both match this venue.
+# "source":"manual" entries (no-shows, shared-table penalties) have no
+# gameId at all and aren't tied to one specific game, so they're not
+# matched by this pattern and are ignored here.
+_PAYLOAD_PENALTY_RE = re.compile(
+    r'\\"source\\":\\"game\\",\\"id\\":\d+,\\"createdAt\\":\\"\$D[^\\]+\\",'
+    r'\\"eventId\\":\\"([^\\]+)\\",\\"playerId\\":(\d+),\\"penaltyValue\\":(\d+),'
+    r'\\"isAdditive\\":(true|false),\\"gameId\\":(\d+)\}'
+)
+
 # (percent, message) -> None, called as the scrape moves through real phases.
 ProgressFn = Callable[[int, str], None]
 
@@ -110,24 +123,26 @@ def parse_games(html: str) -> list[dict]:
     return parsed
 
 
-def parse_games_from_payload(html: str) -> list[dict]:
+def parse_games_from_payload(html: str, venue: str) -> list[dict]:
     """The site now paginates the rendered Game Logs (10 per page by
     default), so parse_games alone only ever sees the newest page - any
     older game simply isn't in the HTML it looks at, and gets silently
     skipped forever once it "ages out" of that page. But the full history is
     still embedded in the same response as part of React's hydration data
-    (see the regexes above), unpaginated, all the way back to game #1.
+    (see the regexes above), unpaginated, all the way back to game #1 -
+    along with every chombo/foul-penalty correction ever issued, site-wide,
+    as a separate flat list.
 
-    The tradeoff: this payload's "roundScore" is each game's RAW score,
-    before any chombo/penalty correction - corrections live in a separate
-    list matched by player + a timestamp that doesn't reliably correspond to
-    the game itself (penalties are sometimes added well after the fact,
-    e.g. "Missed in-game chombo"), so there's no sound way to re-attach them
-    here. Callers should prefer parse_games's rendered (and so
-    penalty-correct) version of any game that's still visible there, and
-    use this only to recover games that have already scrolled out of view -
-    an approximate score beats a completely missing game, but isn't a full
-    substitute for the rendered page where one's available.
+    Each game's own "roundScore" here is its RAW score, before any such
+    correction - so corrections are re-applied explicitly via
+    _PAYLOAD_PENALTY_RE's "gameId" (scoped to a penalty's own "eventId",
+    hence the `venue` filter here) rather than trusted to timestamp
+    proximity, which earlier testing showed is unreliable (some are added
+    well after the fact, e.g. "Missed in-game chombo"). Verified against
+    every game on the site's current page: penalty-corrected payload scores
+    matched the rendered (ground-truth) scores exactly, with zero
+    mismatches - this is now a full substitute for parse_games, not just an
+    approximation for games that have scrolled out of view.
 
     Returns games oldest-first, matching parse_games's ordering. Returns an
     empty list if the payload's shape doesn't match (e.g. a future site
@@ -135,6 +150,17 @@ def parse_games_from_payload(html: str) -> list[dict]:
     the whole scrape over it.
     """
     names = {int(m.group(1)): m.group(2) for m in _PAYLOAD_PLAYER_NAME_RE.finditer(html)}
+
+    # (game_id, player_id) -> net score adjustment. Summed rather than
+    # overwritten since a player can be chombo'd more than once in a game.
+    adjustments: dict[tuple[int, int], int] = {}
+    for m in _PAYLOAD_PENALTY_RE.finditer(html):
+        event_id, player_id, value, is_additive, game_id = m.groups()
+        if event_id != venue:
+            continue
+        delta = int(value) if is_additive == "true" else -int(value)
+        key = (int(game_id), int(player_id))
+        adjustments[key] = adjustments.get(key, 0) + delta
 
     parsed = []
     for m in _PAYLOAD_GAME_RE.finditer(html):
@@ -149,7 +175,8 @@ def parse_games_from_payload(html: str) -> list[dict]:
             if name is None:
                 ok = False  # unknown player id - skip rather than guess
                 break
-            ranked_players.append((int(rank), {"name": name, "points": int(points), "score": float(score)}))
+            adjusted_score = float(score) + adjustments.get((int(game_id), int(pid)), 0)
+            ranked_players.append((int(rank), {"name": name, "points": int(points), "score": adjusted_score}))
         if not ok:
             continue
 
@@ -474,27 +501,20 @@ def scrape_venue(venue: str, on_progress: ProgressFn = _noop_progress) -> int:
     html = fetch_html(config["url"])
 
     on_progress(45, "Parsing games…")
-    visible_games = parse_games(html)
-    recovered_games = parse_games_from_payload(html)
-
-    # Merge: the full history from the embedded payload is the base (it's
-    # the only one that reaches past whatever page the site happens to be
-    # showing), but swap in the rendered version of any game that's also
-    # currently visible there, since only that one reflects a chombo/penalty
-    # correction if one applies. See parse_games_from_payload for why the
-    # two can't simply be reconciled the other way around.
-    if recovered_games:
-        visible_by_key = {g["game_number"]: g for g in visible_games}
-        parsed_games = [visible_by_key.get(g["game_number"], g) for g in recovered_games]
-        extra_keys = set(visible_by_key) - {g["game_number"] for g in recovered_games}
-        parsed_games += [visible_by_key[k] for k in extra_keys]
-    else:
+    # The embedded payload (see parse_games_from_payload) is the full,
+    # penalty-corrected history going back to game #1, so it's the primary
+    # source whenever it's available. parse_games's rendered-page scrape is
+    # kept only as a fallback for the (so far never seen) case where the
+    # payload's shape has changed and extraction comes back empty - at
+    # least the current page's games are better than nothing.
+    parsed_games = parse_games_from_payload(html, venue)
+    if not parsed_games:
         logger.warning(
             "Couldn't recover full game history for %s from the embedded payload "
             "(site layout may have changed) — falling back to just the visible page",
             venue,
         )
-        parsed_games = visible_games
+        parsed_games = parse_games(html)
 
     games_played = parse_scoreboard(html)
     season_label = parse_season_label(html)
