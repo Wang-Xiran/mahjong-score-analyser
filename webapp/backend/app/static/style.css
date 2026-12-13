@@ -193,6 +193,10 @@ dialog article header {
 
 .player-select-row {
   position: relative;
+  /* Pico gives a <select> top margin only as a direct child of <label> -
+     wrapping it in this div for the overlay below loses that, pushing the
+     whole control up relative to the Venue/Season selects beside it. */
+  margin-top: 4.5px;
 }
 
 .player-select-row select {
