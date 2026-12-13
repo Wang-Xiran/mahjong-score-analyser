@@ -4,10 +4,19 @@
           hx-get="/ui/stats" hx-include="#venue, #season"
           hx-target="#stats" hx-trigger="load, change">
     {% for name in players %}
-    <option value="{{ name }}">{{ name }}</option>
+    <option value="{{ name }}" {% if name == default_player %}selected{% endif %}>
+      {{ name }}{% if name == default_player %} (default){% endif %}
+    </option>
     {% endfor %}
   </select>
 </label>
+<button
+  hx-post="/ui/default-player"
+  hx-include="#venue, #player"
+  hx-target="#player-select-wrap" hx-swap="innerHTML"
+  class="secondary set-default-player">
+  Set as default
+</button>
 
 <div id="season-select-wrap" hx-swap-oob="true">
   <label>

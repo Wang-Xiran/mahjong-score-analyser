@@ -191,6 +191,12 @@ dialog article header {
   margin-top: 1.5rem;
 }
 
+.set-default-player {
+  width: auto;
+  white-space: nowrap;
+  margin-top: 0.5rem;
+}
+
 .trend-container {
   position: relative;
 }

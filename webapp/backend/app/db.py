@@ -41,6 +41,10 @@ def _migrate_schema() -> None:
                 "ALTER TABLE games ADD COLUMN season_provisional BOOLEAN NOT NULL DEFAULT 0"
             )
 
+        venue_state_columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(venue_state)")}
+        if "default_player" not in venue_state_columns:
+            conn.exec_driver_sql("ALTER TABLE venue_state ADD COLUMN default_player VARCHAR")
+
         indexes = {row[1] for row in conn.exec_driver_sql("PRAGMA index_list(games)")}
         if "uq_venue_game_number" in indexes:
             # Superseded by uq_venue_date_game_number below — matching on

@@ -15,8 +15,7 @@ templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "
 TREND_WINDOW_CYCLE = {10: 20, 20: 40, 40: 10}
 
 
-@router.get("/players")
-def players_fragment(request: Request, venue: str, db: Session = Depends(get_db)):
+def _render_filters(request: Request, venue: str, db: Session):
     names = stats.get_player_names(venue, db)
     seasons = stats.get_seasons(venue, db)
     current_season = stats.get_current_season(venue, db)
@@ -28,17 +27,40 @@ def players_fragment(request: Request, venue: str, db: Session = Depends(get_db)
     # the "(Current)" label and the best-10 forward-looking messaging, and
     # a season with no tagged games yet genuinely isn't "current" for those.
     default_season = current_season or (seasons[0] if seasons else None)
+
+    # Manually set via "Set as default" next to the Player dropdown (see
+    # /ui/default-player) - falls back to whatever the <select> would pick on
+    # its own (its first, alphabetically-first, option) if unset or if that
+    # player no longer has any games under this venue.
+    default_player = stats.get_default_player(venue, db)
+    if default_player not in names:
+        default_player = None
+
     return templates.TemplateResponse(
         request,
         "_filters.html",
         {
             "venue": venue,
             "players": names,
+            "default_player": default_player,
             "seasons": seasons,
             "current_season": current_season,
             "default_season": default_season,
         },
     )
+
+
+@router.get("/players")
+def players_fragment(request: Request, venue: str, db: Session = Depends(get_db)):
+    return _render_filters(request, venue, db)
+
+
+@router.post("/default-player")
+def default_player_action(
+    request: Request, venue: str = Form(...), player: str = Form(...), db: Session = Depends(get_db)
+):
+    stats.set_default_player(venue, player, db)
+    return _render_filters(request, venue, db)
 
 
 @router.get("/stats")

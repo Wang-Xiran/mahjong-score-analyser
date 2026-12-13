@@ -19,6 +19,20 @@ def get_player_names(venue: str, db: Session) -> list[str]:
     return [r[0] for r in rows]
 
 
+def get_default_player(venue: str, db: Session) -> str | None:
+    row = db.get(VenueState, venue)
+    return row.default_player if row is not None else None
+
+
+def set_default_player(venue: str, player: str, db: Session) -> None:
+    row = db.get(VenueState, venue)
+    if row is None:
+        db.add(VenueState(venue=venue, default_player=player))
+    else:
+        row.default_player = player
+    db.commit()
+
+
 def _season_sort_key(season: str) -> int:
     m = re.search(r"\d+", season)
     return int(m.group()) if m else -1

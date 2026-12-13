@@ -76,6 +76,10 @@ class VenueState(Base):
 
     venue = Column(String, primary_key=True)
     latest_season_label = Column(String, nullable=True)
+    # Manually set via the "Set as default" control next to the Player
+    # dropdown - who that dropdown should default to on load, instead of
+    # whoever happens to sort first alphabetically. Null means no override.
+    default_player = Column(String, nullable=True)
 
 
 class SeasonSettings(Base):
