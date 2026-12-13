@@ -192,31 +192,42 @@ dialog article header {
 }
 
 .player-select-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  position: relative;
 }
 
 .player-select-row select {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 0;
+  /* Room for both our overlaid star and Pico's own native dropdown arrow,
+     so neither ever sits under the selected player's name. */
+  padding-right: 3.75rem;
 }
 
-.icon-button {
-  flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
+.player-default-toggle {
+  position: absolute;
+  top: 50%;
+  right: 2.1rem;
+  transform: translateY(-50%);
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
-  margin-bottom: 0;
+  margin: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--pico-muted-color);
+  cursor: pointer;
 }
 
-.icon-button svg {
-  width: 1.1rem;
-  height: 1.1rem;
+.player-default-toggle:hover {
+  background: rgba(128, 128, 128, 0.2);
+  color: var(--pico-primary);
+}
+
+.player-default-toggle svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 .trend-container {
