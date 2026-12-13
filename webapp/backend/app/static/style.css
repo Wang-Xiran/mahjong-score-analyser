@@ -186,6 +186,11 @@ dialog article header {
   margin-bottom: 0;
 }
 
+.simulate-done {
+  width: auto;
+  margin-top: 1.5rem;
+}
+
 .trend-container {
   position: relative;
 }
