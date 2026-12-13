@@ -1,0 +1,22 @@
+{% macro game_rows_table(games) %}
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr><th>Game</th><th>Date</th><th>Placement</th><th>Points</th><th>Score</th></tr>
+    </thead>
+    <tbody>
+      {% for g in games %}
+      {# A simulated row (see _simulate.html) has no game_id and isn't a real
+         game to click into. #}
+      <tr {% if g.game_id %}class="clickable-row" hx-get="/ui/game/{{ g.game_id }}" hx-target="#modal" hx-swap="innerHTML"{% endif %}>
+        <td>{{ g.game_number }}{% if not g.game_id %} <span class="subtle">(simulated)</span>{% endif %}</td>
+        <td>{{ g.date }}</td>
+        <td>{{ g.placement if g.placement is not none else "—" }}</td>
+        <td>{{ g.points if g.points is not none else "—" }}</td>
+        <td>{{ g.score }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

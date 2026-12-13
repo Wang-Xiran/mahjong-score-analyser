@@ -8,6 +8,7 @@ __pycache__/
 webapp/data/*.db
 webapp/backend/data/
 webapp/data-staging/
+webapp/backend/.test_*.db
 
 # Misc
 .dist/

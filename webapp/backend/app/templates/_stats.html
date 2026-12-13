@@ -1,23 +1,4 @@
-{% macro game_rows_table(games) %}
-<div class="table-scroll">
-  <table>
-    <thead>
-      <tr><th>Game</th><th>Date</th><th>Placement</th><th>Points</th><th>Score</th></tr>
-    </thead>
-    <tbody>
-      {% for g in games %}
-      <tr class="clickable-row" hx-get="/ui/game/{{ g.game_id }}" hx-target="#modal" hx-swap="innerHTML">
-        <td>{{ g.game_number }}</td>
-        <td>{{ g.date }}</td>
-        <td>{{ g.placement }}</td>
-        <td>{{ g.points }}</td>
-        <td>{{ g.score }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endmacro %}
+{% from "_macros.html" import game_rows_table %}
 
 <h2>{{ summary.player }}</h2>
 
@@ -51,6 +32,20 @@
       class="secondary">
       Apply
     </button>
+  </div>
+</article>
+{% endif %}
+
+{% if summary.best_10 is not none and summary.is_current_season %}
+<article>
+  <h3>Simulate score</h3>
+  <p class="subtle">See how a hypothetical next game would change their best-{{ summary.best_window_size }} window and PB gap — purely a what-if, nothing here is saved.</p>
+  <div id="simulate-result">
+    {% set best = none %}
+    {% set window_size = summary.best_window_size %}
+    {% set simulated_scores = [] %}
+    {% set simulated_scores_csv = "" %}
+    {% include "_simulate.html" %}
   </div>
 </article>
 {% endif %}

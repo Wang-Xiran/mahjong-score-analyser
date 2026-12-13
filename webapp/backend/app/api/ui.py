@@ -67,6 +67,44 @@ def set_season_window(
     return templates.TemplateResponse(request, "_stats.html", {"summary": summary})
 
 
+@router.post("/simulate")
+def simulate_score(
+    request: Request,
+    venue: str = Form(...),
+    player: str = Form(...),
+    season: str = Form(...),
+    score: float = Form(...),
+    simulated_scores: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """A pure what-if: never touches the DB. The running list of simulated
+    scores lives only in a hidden field round-tripped through the page
+    itself (see _simulate.html) - there's nothing server-side to clean up,
+    so "Done" is just a normal GET /ui/stats that happens to discard
+    whatever the client was holding."""
+    existing = [float(s) for s in simulated_scores.split(",") if s.strip()]
+    existing.append(score)
+
+    results = stats.get_player_results(venue, player, db, season=season)
+    synthetic = [
+        {"game_id": None, "game_number": f"Simulated #{i + 1}", "date": "—", "placement": None, "points": None, "score": s}
+        for i, s in enumerate(existing)
+    ]
+    window_size = stats.get_best_window_size(venue, season, db)
+    best = stats.calc_best_window(results + synthetic, window_size=window_size)
+
+    return templates.TemplateResponse(
+        request,
+        "_simulate.html",
+        {
+            "best": best,
+            "window_size": window_size,
+            "simulated_scores": existing,
+            "simulated_scores_csv": ",".join(str(s) for s in existing),
+        },
+    )
+
+
 @router.get("/trend")
 def trend_fragment(
     request: Request,

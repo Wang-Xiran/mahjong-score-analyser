@@ -1,0 +1,43 @@
+{% from "_macros.html" import game_rows_table %}
+
+{% if best is not none %}
+<div class="simulate-summary">
+  <p>After {{ simulated_scores|length }} simulated game{{ "s" if simulated_scores|length != 1 else "" }} ({{ simulated_scores|map("round", 1)|join(", ") }}):</p>
+  {% if best.available %}
+    {% if best.on_high_run %}
+      <p class="highlight">Would be on their high run.</p>
+    {% else %}
+      <p>Would need {{ "%.1f"|format(best.points_to_beat_pb) }} more points next game to beat their PB.</p>
+    {% endif %}
+    <p>Best {{ window_size }}-game window total: <strong>{{ "%.1f"|format(best.best_sum) }}</strong></p>
+    {{ game_rows_table(best.best_frame) }}
+  {% else %}
+    <p>Needs {{ best.games_needed }} more game(s) before a best-{{ window_size }} window exists.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="window-size-control">
+  <label>
+    Next game score
+    <input type="number" id="simulate-score-input" name="score" step="0.1" required>
+  </label>
+  <button
+    hx-post="/ui/simulate"
+    hx-include="#venue, #player, #season, #simulate-score-input, #simulated-scores-input"
+    hx-target="#simulate-result" hx-swap="innerHTML"
+    class="secondary">
+    Simulate
+  </button>
+</div>
+<input type="hidden" id="simulated-scores-input" name="simulated_scores" value="{{ simulated_scores_csv }}">
+
+{% if simulated_scores %}
+<button
+  hx-get="/ui/stats"
+  hx-include="#venue, #player, #season"
+  hx-target="#stats" hx-swap="innerHTML"
+  class="contrast">
+  Done
+</button>
+{% endif %}
