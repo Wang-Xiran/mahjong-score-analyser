@@ -193,17 +193,22 @@ dialog article header {
 
 .player-select-row {
   position: relative;
-  /* Pico gives a <select> top margin only as a direct child of <label> -
-     wrapping it in this div for the overlay below loses that, pushing the
-     whole control up relative to the Venue/Season selects beside it. */
-  margin-top: 4.5px;
-  /* The select is inline-block, so its own margin-bottom doesn't collapse
+  /* Pico gives a <select> top margin only as a direct child of <label>
+     (label>:where(input,select,textarea){margin-top:calc(var(--pico-spacing)
+     * .25)}) - wrapping it in this div for the overlay below loses that,
+     pushing the whole control up relative to Venue/Season beside it. Using
+     the same calc() Pico uses (not a hardcoded px snapshot of it) keeps
+     this correct across the breakpoints where --pico-spacing itself
+     changes, not just at whatever width this was eyeballed at. */
+  margin-top: calc(var(--pico-spacing) * .25);
+  /* The select is inline-block, so its own margin-bottom
+     (select,textarea{margin-bottom:var(--pico-spacing)}) doesn't collapse
      into this row - it inflates the row's auto height instead (select's
      real height plus that margin), which throws off the star's top: 50%
      centering below (it ends up centered against the taller row, not the
      select it's sitting on). Move that margin here instead, zeroed out on
      the select itself, so the row's height matches the select exactly. */
-  margin-bottom: 18px;
+  margin-bottom: var(--pico-spacing);
 }
 
 .player-select-row select {
